@@ -1,5 +1,5 @@
-import { LoanCostView } from "@/features/loan-cost/loan-cost-view";
+import { LandingView } from "@/features/landing/landing-view";
 
 export default function Page() {
-  return <LoanCostView />;
+  return <LandingView />;
 }
