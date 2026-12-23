@@ -1,6 +1,6 @@
 import { PlanView } from "@/features/action-plan/plan-view";
 
-export const metadata = { title: "Plan | ScoreToSavings" };
+export const metadata = { title: "Plan" };
 
 export default function Page() {
   return <PlanView />;

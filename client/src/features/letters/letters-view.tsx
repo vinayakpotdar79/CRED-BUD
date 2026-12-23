@@ -1,75 +1,55 @@
 "use client";
 
-import { useState } from "react";
-import { Copy, Mail } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Copy, FileSearch, FileWarning, Mail, TrendingDown } from "lucide-react";
 import { toast } from "sonner";
+import { DisputeTracker } from "./dispute-tracker";
 import { ApiError } from "@/components/shared/api-state";
-import { NumberField } from "@/components/shared/number-field";
-import { PageBody, PageHero } from "@/components/shared/page-hero";
+import { AppPage, PageTitle } from "@/components/shared/app-page";
+import { Choice, TextField } from "@/components/shared/fields";
+import { NumberField, inRange } from "@/components/shared/number-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { update, useAppState, type State } from "@/lib/profile-store";
-import type { Letter } from "@/lib/types";
+import { ReportCheck } from "@/features/report-check/report-check";
+import { track } from "@/lib/analytics";
+import { api } from "@/lib/api";
+import type { Active } from "@/lib/app-data";
+import { ASK_FROM_SCORE, BUREAUS, ISSUES } from "@/lib/constants";
+import { hasPersonalId, PERSONAL_ID_MESSAGE } from "@/lib/pii";
+import type { Dispute, Finding, Letter } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
 
-const TYPES: { value: State["letterType"]; label: string }[] = [
-  { value: "rate-reduction", label: "Ask for a lower rate" },
-  { value: "dispute", label: "Dispute a wrong entry" },
-];
+type LetterType = "rate-reduction" | "dispute";
+type View = "check" | LetterType;
 
-const BUREAUS = ["TransUnion CIBIL", "Experian", "Equifax", "CRIF High Mark"].map((b) => ({ value: b, label: b }));
+const TYPES = [
+  { value: "check", label: "Check my report", text: "Find mistakes first", icon: FileSearch },
+  { value: "rate-reduction", label: "Ask for a lower rate", text: "To your home loan lender", icon: TrendingDown },
+  { value: "dispute", label: "Dispute a wrong entry", text: "To the credit bureau", icon: FileWarning },
+] as const;
 
-const ISSUES = [
-  { value: "not-mine", label: "This account is not mine" },
-  { value: "wrong-late-payment", label: "Late payment shown, but I paid on time" },
-  { value: "wrong-balance", label: "Balance is wrong" },
-  { value: "closed-shown-open", label: "Closed account shown as open" },
-];
-
-function TextField(props: { label: string; value: string; placeholder: string; maxLength: number; onChange: (v: string) => void }) {
-  return (
-    <Label className="grid gap-1.5">
-      {props.label}
-      <Input
-        className="h-10 bg-card"
-        value={props.value}
-        placeholder={props.placeholder}
-        maxLength={props.maxLength}
-        onChange={(e) => props.onChange(e.target.value)}
-      />
-    </Label>
-  );
-}
-
-function Choice({ label, items, value, onChange }: { label: string; items: { value: string; label: string }[]; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="grid gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <Select items={items} value={value} onValueChange={(v) => v && onChange(v as string)}>
-        <SelectTrigger aria-label={label} className="w-full bg-card">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-export function LettersView() {
-  const { letterType, profile } = useAppState();
+function Letters({ active }: { active: Active }) {
+  const { profile, kind } = active;
+  const requested = useSearchParams().get("type");
+  const asked = TYPES.find((t) => t.value === requested)?.value;
+  const [view, setView] = useState<View>(asked ?? "rate-reduction");
+  // The screen stays mounted between visits, so follow a new link.
+  const [followed, setFollowed] = useState(asked);
+  if (asked !== followed) {
+    setFollowed(asked);
+    if (asked) setView(asked);
+  }
+  const letterType: LetterType = view === "rate-reduction" ? view : "dispute";
+  const [disputes, setDisputes] = useState<Dispute[]>([]);
+  useEffect(() => {
+    if (kind === "own") api<Dispute[]>("/api/disputes").then(setDisputes, () => toast.error("Could not load your saved disputes."));
+  }, [kind]);
   const [form, setForm] = useState({
     name: "",
     lender: "",
     loanLast4: "",
-    currentRate: 8.75,
+    currentRate: null as number | null,
     bureau: "TransUnion CIBIL",
     account: "",
     issue: "not-mine",
@@ -79,9 +59,9 @@ export function LettersView() {
 
   const isRate = letterType === "rate-reduction";
   const ready = Boolean(
-    isRate ? name.trim() && lender.trim() && /^\d{4}$/.test(loanLast4) : name.trim() && account.trim(),
+    isRate ? name.trim() && lender.trim() && /^\d{4}$/.test(loanLast4) && inRange(currentRate, 1, 30) : name.trim() && account.trim() && !hasPersonalId(account),
   );
-  const request = !ready
+  const request = !ready || view === "check"
     ? null
     : isRate
       ? { type: letterType, name, lender, loanLast4, currentRate, score: profile.score }
@@ -90,10 +70,31 @@ export function LettersView() {
   const { data, error, retry } = useApi<Letter>("/api/letters", request);
   const letter = ready ? data : undefined;
 
+  async function updateDisputes(request: Promise<Dispute[]>, message: string) {
+    try {
+      setDisputes(await request);
+      toast.success(message);
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  }
+
+  function saveDispute() {
+    track("dispute_saved", {});
+    void updateDisputes(api("/api/disputes", { body: { bureau, account, issue } }), "Dispute saved below");
+  }
+
+  function writeLetter({ issue, account }: Finding, fromPdf: boolean) {
+    set({ issue, account, ...(fromPdf && { bureau: "TransUnion CIBIL" }) });
+    setView("dispute");
+    window.scrollTo({ top: 0 });
+  }
+
   async function copy(text: Letter) {
     try {
       await navigator.clipboard.writeText(`Subject: ${text.subject}\n\n${text.body}`);
       toast.success("Letter copied");
+      track("letter_copied", { type: letterType });
     } catch {
       toast.error("Could not copy. Select the text and copy it by hand.");
     }
@@ -101,44 +102,61 @@ export function LettersView() {
 
   return (
     <>
-      <PageHero title="Turn it into money saved" lead="A ready letter to send. Fill in the blanks, copy it, and email it yourself.">
-      <div role="group" aria-label="Letter type" className="mt-6 inline-flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-white/10 p-1">
-        {TYPES.map((type) => (
-          <Button
-            key={type.value}
-            variant={letterType === type.value ? "default" : "ghost"}
-            aria-pressed={letterType === type.value}
-            className={`h-10 rounded-xl px-5 ${letterType === type.value ? "" : "text-white hover:bg-white/10 hover:text-white"}`}
-            onClick={() => update({ letterType: type.value })}
-          >
-            {type.label}
-          </Button>
-        ))}
+      <PageTitle title="Letters ready to send" lead="Find mistakes in your credit report, then copy the right letter and email it yourself." />
+      <div role="group" aria-label="What do you want to do?" className="mb-6 grid gap-3 md:grid-cols-3">
+        {TYPES.map(({ value, label, text, icon: Icon }) => {
+          const chosen = view === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={chosen}
+              onClick={() => setView(value)}
+              className={cn("flex cursor-pointer items-center gap-4 rounded-2xl border-2 bg-card p-4 text-left transition-colors sm:p-5", chosen ? "border-primary" : "border-transparent hover:border-input")}
+            >
+              <span className={cn("grid size-12 shrink-0 place-items-center rounded-2xl", chosen ? "bg-primary text-white" : "bg-muted")}>
+                <Icon className="size-6" aria-hidden />
+              </span>
+              <span>
+                <span className="block text-lg font-semibold">{label}</span>
+                <span className="text-muted-foreground">{text}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
-      </PageHero>
 
-      <PageBody>
-      {error && ready && <ApiError message={error} onRetry={retry} />}
+      {/* Kept mounted, so writing one letter does not lose the other findings. */}
+      <div hidden={view !== "check"}>
+        <ReportCheck onWrite={writeLetter} />
+      </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[2fr_3fr]">
-        <form onSubmit={(e) => e.preventDefault()} className="panel grid gap-4 p-5 sm:p-6">
+      {isRate && profile.score < ASK_FROM_SCORE && (
+        <p className="mb-6 rounded-2xl bg-amber-soft p-5">
+          With a score of {profile.score}, a lender is less likely to agree. It is usually better to wait until you reach {ASK_FROM_SCORE}.
+        </p>
+      )}
+      {error && request && <ApiError message={error} onRetry={retry} />}
+
+      <div className={cn("grid items-start gap-6 lg:grid-cols-[2fr_3fr]", view === "check" && "hidden")}>
+        <form onSubmit={(e) => e.preventDefault()} className="panel grid gap-5 p-5 sm:p-7">
           <TextField label="Your name" value={name} placeholder="As on the loan" maxLength={60} onChange={(v) => set({ name: v })} />
           {isRate ? (
             <>
               <TextField label="Lender" value={lender} placeholder="Bank or housing finance company" maxLength={60} onChange={(v) => set({ lender: v })} />
               <TextField label="Loan account, last 4 digits" value={loanLast4} placeholder="1234" maxLength={4} onChange={(v) => set({ loanLast4: v.replace(/\D/g, "") })} />
-              <NumberField label="Current rate (%)" value={currentRate} min={1} max={30} step={0.05} onChange={(v) => set({ currentRate: v })} />
+              <NumberField label="Current rate (%)" decimal placeholder="8.75" value={currentRate} min={1} max={30} onChange={(v) => set({ currentRate: v })} />
             </>
           ) : (
             <>
               <Choice label="Credit bureau" items={BUREAUS} value={bureau} onChange={(v) => set({ bureau: v })} />
-              <TextField label="Which account?" value={account} placeholder="Lender and account type" maxLength={120} onChange={(v) => set({ account: v })} />
+              <TextField label="Which account?" value={account} placeholder="Lender and type, no account number" maxLength={120} error={hasPersonalId(account) ? PERSONAL_ID_MESSAGE : undefined} onChange={(v) => set({ account: v })} />
               <Choice label="What is wrong?" items={ISSUES} value={issue} onChange={(v) => set({ issue: v })} />
             </>
           )}
         </form>
 
-        <section aria-live="polite" className="panel overflow-hidden">
+        <section aria-live="polite" className="panel overflow-hidden shadow-[0_30px_60px_-40px_rgb(10_47_38/0.5)]">
           <div className="border-b bg-muted/60 px-5 py-4 sm:px-8">
             <p className="text-sm text-muted-foreground">
               To: {isRate ? lender.trim() || "your lender" : bureau}
@@ -149,9 +167,16 @@ export function LettersView() {
             {letter ? (
               <>
                 <p className="max-w-prose leading-relaxed whitespace-pre-wrap">{letter.body}</p>
-                <Button className="mt-6 h-12 rounded-xl px-6 text-base" onClick={() => copy(letter)}>
-                  <Copy /> Copy letter
-                </Button>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Button size="xl" onClick={() => copy(letter)}>
+                    <Copy /> Copy letter
+                  </Button>
+                  {!isRate && kind === "own" && (
+                    <Button variant="outline" size="xl" onClick={saveDispute}>
+                      Track this dispute
+                    </Button>
+                  )}
+                </div>
               </>
             ) : (
               <div className="grid justify-items-center gap-4 py-12 text-center text-muted-foreground">
@@ -162,7 +187,12 @@ export function LettersView() {
           </div>
         </section>
       </div>
-      </PageBody>
+      <DisputeTracker
+        disputes={kind === "own" ? disputes : []}
+        onStatus={(id, status) => updateDisputes(api(`/api/disputes/${id}`, { method: "PATCH", body: { status } }), status === "sent" ? "Marked as sent" : "Marked as resolved")}
+      />
     </>
   );
 }
+
+export const LettersView = () => <AppPage>{(active) => <Letters key={active.id} active={active} />}</AppPage>;

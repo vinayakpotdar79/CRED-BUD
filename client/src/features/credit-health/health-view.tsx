@@ -1,91 +1,96 @@
 "use client";
 
 import Link from "next/link";
-import { CircleAlert, CircleCheck, CircleDot } from "lucide-react";
-import { CardUsage } from "./card-usage";
-import { ProfileForm } from "./profile-form";
+import { createElement } from "react";
+import { STATUS, factorIcon, worstFirst } from "./factor-look";
 import { ApiError, Loading } from "@/components/shared/api-state";
-import { PageBody, PageHero } from "@/components/shared/page-hero";
+import { AppPage, PageTitle } from "@/components/shared/app-page";
+import { CardLineNote, PaymentCard } from "@/components/shared/payment-card";
 import { ScoreGauge } from "@/components/shared/score-gauge";
 import { buttonVariants } from "@/components/ui/button";
-import { useAppState } from "@/lib/profile-store";
+import type { Active } from "@/lib/app-data";
 import type { CreditHealth, Factor } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const STATUS = {
-  fix: { label: "Fix this", icon: CircleAlert, style: "text-destructive", chip: "bg-red-100", order: 0 },
-  watch: { label: "Watch", icon: CircleDot, style: "text-watch", chip: "bg-amber-100", order: 1 },
-  good: { label: "Good", icon: CircleCheck, style: "text-good", chip: "bg-emerald-100", order: 2 },
-} as const;
+const LEVEL = { High: 3, Medium: 2, Low: 1 };
 
-function FactorRow({ factor }: { factor: Factor }) {
-  const { label, icon: Icon, style, chip } = STATUS[factor.status];
+function FactorCard({ factor }: { factor: Factor }) {
+  const { label, icon: Icon, tint } = STATUS[factor.status];
   return (
-    <li className="flex gap-4 p-4 sm:p-5">
-      <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", chip, style)}>
-        <Icon className="size-5" aria-hidden />
-      </span>
+    <li className="flex gap-4 py-5 first:pt-0 last:pb-0 sm:gap-5">
+      <span className={cn("grid size-13 shrink-0 place-items-center rounded-2xl", tint)}>{createElement(factorIcon(factor.id), { className: "size-6", "aria-hidden": true })}</span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h3 className="text-lg font-semibold">{factor.label}</h3>
-          <span className={cn("rounded-full px-3 py-0.5 text-sm font-semibold", chip, style)}>{label}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h3 className="font-medium text-muted-foreground">{factor.label}</h3>
+          <span className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", tint)}>
+            <Icon className="size-4" aria-hidden /> {label}
+          </span>
         </div>
-        <p className="font-medium tabular-nums">{factor.value}</p>
-        <p className="text-sm text-muted-foreground">
-          {factor.meaning} {factor.influence} influence on your score.
+        <p className="text-2xl font-bold tabular-nums">{factor.value}</p>
+        <p className="mt-1 text-muted-foreground">{factor.meaning}</p>
+        <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="flex gap-1" aria-hidden>
+            {[1, 2, 3].map((n) => (
+              <span key={n} className={cn("h-1.5 w-6 rounded-full", n <= LEVEL[factor.influence] ? "bg-pine" : "bg-border")} />
+            ))}
+          </span>
+          {factor.influence} influence on your score
         </p>
       </div>
     </li>
   );
 }
 
-export function HealthView() {
-  const { profile, personaId } = useAppState();
+function Health({ active }: { active: Active }) {
+  const { profile } = active;
   const { data, error, retry } = useApi<CreditHealth>("/api/credit-health", profile);
-  const factors = data && [...data.factors].sort((a, b) => STATUS[a.status].order - STATUS[b.status].order);
+  const count = (status: Factor["status"]) => data?.factors.filter((f) => f.status === status).length ?? 0;
 
   return (
     <>
-      <PageHero
-        title="What is holding your score back?"
-        lead="Five things shape most of it. The ones that need work are listed first."
-        aside={<ScoreGauge score={profile.score} className="lg:w-72" />}
-      >
-        {factors && (
-          <ul className="mt-6 flex flex-wrap gap-3">
-            {(["fix", "watch", "good"] as const).map((status) => (
-              <li key={status} className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3">
-                <span className="font-heading text-3xl font-bold tabular-nums">{factors.filter((f) => f.status === status).length}</span>
-                <span className="ml-2 text-white/70">{status === "fix" ? "to fix" : status === "watch" ? "to watch" : "looking good"}</span>
-              </li>
+      <PageTitle title="What is holding your score back?" lead="Five things shape most of it. The ones that need work come first.">
+        <Link href="/plan" className={buttonVariants({ size: "xl" })}>
+          See what to do about it
+        </Link>
+      </PageTitle>
+      {error && <ApiError message={error} onRetry={retry} />}
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_24rem]">
+        {data ? (
+          <ul className="panel divide-y p-5 sm:p-8">
+            {worstFirst(data.factors).map((factor) => (
+              <FactorCard key={factor.id} factor={factor} />
             ))}
           </ul>
+        ) : (
+          !error && <Loading className="h-[60vh]" />
         )}
-      </PageHero>
 
-      <PageBody>
-        {error && <ApiError message={error} onRetry={retry} />}
-        <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-          <div className="grid gap-6">
-            {factors ? (
-              <ul className="panel divide-y">
-                {factors.map((factor) => (
-                  <FactorRow key={factor.id} factor={factor} />
-                ))}
-              </ul>
-            ) : (
-              !error && <Loading className="h-96" />
-            )}
-            <CardUsage cards={profile.cards} />
-            <Link href="/plan" className={buttonVariants({ className: "h-12 rounded-xl px-6 text-base sm:justify-self-start" })}>
-              Build my plan
-            </Link>
-          </div>
-          {/* Remounts on profile switch so half-typed drafts are dropped. */}
-          <ProfileForm key={personaId ?? "custom"} />
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-1">
+          <section className="pine-panel rounded-3xl p-6">
+            <ScoreGauge score={profile.score} className="max-w-60" />
+            <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-white/15 pt-5 text-center">
+              {(["fix", "watch", "good"] as const).map((status) => (
+                <div key={status} className="flex flex-col-reverse">
+                  <dt className="text-sm text-white/75">{status === "fix" ? "to fix" : status === "watch" ? "to watch" : "good"}</dt>
+                  <dd className="text-3xl font-bold tabular-nums">{count(status)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          {profile.cards.length > 0 && (
+            <section className="panel grid content-start gap-4 p-6">
+              <h2 className="text-xl font-bold">Your cards</h2>
+              {profile.cards.map((card, i) => (
+                <PaymentCard key={i} index={i} {...card} />
+              ))}
+              <CardLineNote />
+            </section>
+          )}
         </div>
-      </PageBody>
+      </div>
     </>
   );
 }
+
+export const HealthView = () => <AppPage>{(active) => <Health key={active.id} active={active} />}</AppPage>;
