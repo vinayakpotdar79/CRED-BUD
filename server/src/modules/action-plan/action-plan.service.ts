@@ -1,9 +1,7 @@
 import { inr, shortDate } from "../../shared/format.js";
 import type { Profile } from "../credit-health/credit-health.schema.js";
-import { utilisation } from "../credit-health/credit-health.service.js";
+import { budgetPlan } from "../budget-plan/budget-plan.service.js";
 import { reportingCycle } from "../reporting-cycle/reporting-cycle.service.js";
-
-const TARGET_UTILISATION = 0.3;
 
 export interface Action {
   id: string;
@@ -18,41 +16,38 @@ export interface Action {
 
 const RANK = { High: 0, Medium: 1, Low: 2 } as const;
 
-export function actionPlan(profile: Profile, today: string) {
+export function actionPlan(profile: Profile, today: string, budget?: number | null) {
   const cycle = reportingCycle(today);
   const by = `By ${shortDate(cycle.payBy)}`;
+  const split = budgetPlan(profile, budget);
   const actions: Action[] = [];
 
-  if (profile.overdueAmount > 0) {
-    actions.push({
-      id: "overdue",
-      title: `Clear ${inr(profile.overdueAmount)} overdue`,
-      why: "An unpaid amount keeps being reported until you settle it in full.",
-      impact: "High",
-      effort: "One payment",
-      when: by,
-      amount: profile.overdueAmount,
-    });
+  for (const { cardIndex, name, amount, usedBefore, usedAfter } of split.payments) {
+    if (cardIndex === null) {
+      const partial = amount < profile.overdueAmount;
+      actions.push({
+        id: "overdue",
+        title: partial ? `Pay ${inr(amount)} towards your overdue` : `Clear ${inr(amount)} overdue`,
+        why: partial
+          ? `${inr(profile.overdueAmount - amount)} will still be overdue. Ask your lender about a payment plan.`
+          : "An unpaid amount keeps being reported until you settle it in full.",
+        impact: "High",
+        effort: "One payment",
+        when: by,
+        amount,
+      });
+    } else {
+      actions.push({
+        id: `card-${cardIndex}`,
+        title: `Pay ${inr(amount)} on ${name}`,
+        why: `Takes this card from ${usedBefore}% to ${usedAfter}% used before the ${shortDate(cycle.reportingDate)} report.`,
+        impact: usedBefore! > 50 ? "High" : "Medium",
+        effort: "One payment",
+        when: by,
+        amount,
+      });
+    }
   }
-
-  let paydown = 0;
-  const cardsAfter = profile.cards.map((card, index) => {
-    const target = Math.floor(card.limit * TARGET_UTILISATION);
-    const amount = Math.ceil(card.balance - target);
-    if (amount <= 0) return card;
-    paydown += amount;
-    const before = Math.round((card.balance / card.limit) * 100);
-    actions.push({
-      id: `card-${index}`,
-      title: `Pay ${inr(amount)} on ${card.name}`,
-      why: `Takes this card from ${before}% to 30% used before the ${shortDate(cycle.reportingDate)} report.`,
-      impact: before > 50 ? "High" : "Medium",
-      effort: "One payment",
-      when: by,
-      amount,
-    });
-    return { ...card, balance: target };
-  });
 
   if (profile.missedPayments > 0) {
     actions.push({
@@ -86,7 +81,7 @@ export function actionPlan(profile: Profile, today: string) {
   }
   actions.push({
     id: "report-check",
-    title: "Check your report for entries that are not yours",
+    title: "Check your credit report for mistakes",
     why: "A wrong account or late mark can be disputed, free of charge.",
     impact: "Medium",
     effort: "15 minutes",
@@ -97,10 +92,6 @@ export function actionPlan(profile: Profile, today: string) {
   return {
     cycle,
     actions: actions.sort((a, b) => RANK[a.impact] - RANK[b.impact]),
-    summary: {
-      paydown,
-      utilisationNow: utilisation(profile.cards),
-      utilisationAfter: utilisation(cardsAfter),
-    },
+    split,
   };
 }

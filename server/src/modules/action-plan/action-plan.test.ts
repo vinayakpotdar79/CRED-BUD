@@ -18,7 +18,14 @@ describe("action plan", () => {
 
   it("works out the amount that brings a card to 30%", () => {
     const plan = actionPlan({ ...clean, cards: [{ name: "Card A", limit: 100_000, balance: 68_000 }] }, "2026-12-19");
-    expect(plan.summary).toEqual({ paydown: 38_000, utilisationNow: 68, utilisationAfter: 30 });
+    expect(plan.split).toMatchObject({ needed: 38_000, utilisationNow: 68, utilisationAfter: 30 });
+  });
+
+  it("plans only what the budget covers", () => {
+    const cards = [{ name: "Card A", limit: 100_000, balance: 68_000 }];
+    const plan = actionPlan({ ...clean, overdueAmount: 9_000, cards }, "2026-12-19", 5_000);
+    expect(plan.actions[0]?.title).toBe("Pay ₹5,000 towards your overdue");
+    expect(plan.actions.some((a) => a.id === "card-0")).toBe(false);
   });
 
   it("puts high impact actions first", () => {
