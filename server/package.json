@@ -1,7 +1,7 @@
 {
-  "name": "scoretosavings-server",
+  "name": "cred-bud-server",
   "version": "1.0.0",
-  "description": "ScoreToSavings API",
+  "description": "CRED-BUD API",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",

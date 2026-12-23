@@ -1,4 +1,4 @@
-# ScoreToSavings
+# CRED-BUD
 
 See what your credit score costs you on a home loan, and where your next payment should go before lenders report.
 

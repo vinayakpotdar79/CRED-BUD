@@ -8,7 +8,7 @@ import "./globals.css";
 const body = Hanken_Grotesk({ variable: "--font-body", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
-  title: { default: "ScoreToSavings", template: "%s | ScoreToSavings" },
+  title: { default: "CRED-BUD", template: "%s | CRED-BUD" },
   description: "See what your credit score costs you in rupees, and where your next payment should go.",
 };
 

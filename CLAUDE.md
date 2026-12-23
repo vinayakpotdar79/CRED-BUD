@@ -1,4 +1,4 @@
-# ScoreToSavings
+# CRED-BUD
 
 Shows what a credit score costs on a home loan, splits the money a person can pay across their cards, and times it to the next bureau report.
 

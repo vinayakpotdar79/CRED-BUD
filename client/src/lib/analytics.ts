@@ -22,7 +22,7 @@ interface Events {
 
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 const HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
-const OPT_OUT = "scoretosavings:tracking-off";
+const OPT_OUT = "cred-bud:tracking-off";
 
 let client: Promise<PostHog> | null = null;
 
