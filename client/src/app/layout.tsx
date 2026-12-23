@@ -1,27 +1,25 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
-import { SiteHeader } from "@/components/layout/site-header";
+import { Hanken_Grotesk } from "next/font/google";
+import { AppShell } from "@/components/layout/app-shell";
 import { Toaster } from "@/components/ui/sonner";
+import { AppDataProvider } from "@/lib/app-data";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"] });
-const body = Instrument_Sans({ variable: "--font-body", subsets: ["latin"] });
+const body = Hanken_Grotesk({ variable: "--font-body", subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
-  title: "ScoreToSavings",
-  description: "See what your credit score costs you in rupees, and what to do about it.",
+  title: { default: "ScoreToSavings", template: "%s | ScoreToSavings" },
+  description: "See what your credit score costs you in rupees, and where your next payment should go.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} antialiased`}>
-      <body className="flex min-h-dvh flex-col font-sans">
-        <SiteHeader />
-        <main className="flex-1 pb-16">{children}</main>
-        <footer className="border-t bg-card py-6 text-sm text-muted-foreground">
-          <p className="wrap">A demo with sample data. Rates are illustrative and this is not financial advice.</p>
-        </footer>
-        <Toaster position="bottom-center" />
+    <html lang="en" className={`${body.variable} antialiased`}>
+      <body className="font-sans">
+        <AppDataProvider>
+          <AppShell>{children}</AppShell>
+        </AppDataProvider>
+        <Toaster position="bottom-right" theme="light" mobileOffset={{ bottom: 96 }} />
       </body>
     </html>
   );
