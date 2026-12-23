@@ -5,6 +5,9 @@ const ISSUE_TEXT = {
   "wrong-late-payment": "A late payment is shown, but I paid on time.",
   "wrong-balance": "The outstanding balance shown is incorrect.",
   "closed-shown-open": "This account is closed but is still shown as open.",
+  duplicate: "This account appears more than once in my report.",
+  "unknown-enquiry": "This enquiry was made without any application or consent from me.",
+  "wrong-personal-details": "Some of my personal details are incorrect. I will share the correct details with proof.",
 } as const;
 
 export function letter(input: LetterInput) {
@@ -26,16 +29,17 @@ ${input.name}`,
     };
   }
 
+  const aboutAccount = input.issue !== "unknown-enquiry" && input.issue !== "wrong-personal-details";
   return {
     subject: `Dispute of incorrect entry in my ${input.bureau} report`,
     body: `To the ${input.bureau} grievance team,
 
 I am disputing an entry in my credit report.
 
-Account: ${input.account}
+${aboutAccount ? "Account" : "Entry"}: ${input.account}
 Problem: ${ISSUE_TEXT[input.issue]}
 
-Please verify this with the lender and correct it. Under the RBI compensation framework (RBI/2023-24/72 dated 26 October 2023), I am entitled to ₹100 per calendar day if my complaint is not resolved within 30 days.
+Please ${input.issue === "wrong-personal-details" ? "correct it" : "verify this with the lender and correct it"}. Under the RBI compensation framework (RBI/2023-24/72 dated 26 October 2023), I am entitled to ₹100 per calendar day if my complaint is not resolved within 30 days.
 
 I can share supporting documents on request.
 
