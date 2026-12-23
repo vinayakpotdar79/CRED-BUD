@@ -11,6 +11,7 @@ interface Events {
   plan_viewed: { kind: "sample" | "own" };
   budget_set: { kind: "sample" | "own" };
   step_done: { kind: "sample" | "own"; step: string };
+  plan_explained: { language: "en" | "hi" };
   calendar_added: Record<string, never>;
   letter_copied: { type: "rate-reduction" | "dispute" };
   dispute_saved: Record<string, never>;

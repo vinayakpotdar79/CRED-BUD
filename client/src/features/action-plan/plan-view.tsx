@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { CalendarPlus } from "lucide-react";
 import { BudgetPlanner } from "./budget-planner";
+import { ExplainPlan } from "./explain-plan";
 import { ApiError, Loading } from "@/components/shared/api-state";
 import { AppPage, PageTitle } from "@/components/shared/app-page";
 import { MonthCalendar } from "@/components/shared/month-calendar";
@@ -83,7 +84,10 @@ function Plan({ active }: { active: Active }) {
           <BudgetPlanner plan={data} cards={profile.cards} budget={budget} onChange={setBudget} />
 
           <div className="grid items-start gap-6 xl:grid-cols-[1fr_24rem]">
-            <Steps actions={data.actions} done={done} onDone={setDone} />
+            <div className="grid gap-6">
+              <Steps actions={data.actions} done={done} onDone={setDone} />
+              <ExplainPlan key={JSON.stringify([profile, budget])} profile={profile} budget={budget} />
+            </div>
 
             <div className="grid gap-6">
               <section className="panel p-5 sm:p-6">

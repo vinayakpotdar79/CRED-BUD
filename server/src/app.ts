@@ -6,6 +6,7 @@ import { actionPlanRouter } from "./modules/action-plan/action-plan.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { creditHealthRouter } from "./modules/credit-health/credit-health.routes.js";
 import { disputesRouter } from "./modules/disputes/disputes.routes.js";
+import { explainPlanRouter } from "./modules/explain-plan/explain-plan.routes.js";
 import { lettersRouter } from "./modules/letters/letters.routes.js";
 import { loanCostRouter } from "./modules/loan-cost/loan-cost.routes.js";
 import { personasRouter } from "./modules/personas/personas.routes.js";
@@ -28,6 +29,7 @@ export function createApp() {
   app.use("/api/loan-cost", loanCostRouter);
   app.use("/api/credit-health", creditHealthRouter);
   app.use("/api/action-plan", actionPlanRouter);
+  app.use("/api/explain-plan", explainPlanRouter);
   app.use("/api/reporting-cycle", reportingCycleRouter);
   app.use("/api/letters", lettersRouter);
   app.use("/api/report-check", reportCheckRouter);

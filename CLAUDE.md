@@ -16,6 +16,7 @@ Shows what a credit score costs on a home loan, splits the money a person can pa
 - Never claim a predicted score change in points, or a cause for one. Bureau formulas are private.
 - Never ask for or store PAN, card numbers or bank logins. A credit report PDF is read in the browser only: never upload the file, its password or its text, and never save the rows taken from it.
 - Analytics: only the events typed in `client/src/lib/analytics.ts`. Never scores, amounts, card names or emails. Mark visuals that reveal numbers with `data-private`.
+- AI (Groq) only rewords the plan. It gets placeholders, never scores, amounts, dates or card names, and every reply is checked before it is shown (`server/src/modules/explain-plan/`).
 - Secrets live in `server/.env` and `client/.env.local`, never in git.
 - Rate bands are illustrative and must stay labelled that way.
 - Any new regulatory claim goes into `docs/verification.md` with its source.

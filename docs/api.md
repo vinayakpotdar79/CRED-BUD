@@ -10,6 +10,8 @@ Base path `/api`. Errors: `{ "error": string, "details"?: [{ "field", "message" 
 | POST | /loan-cost | `loanAmount`, `tenureYears` | `bands[]`, `note` |
 | POST | /credit-health | profile | `factors[]`, `utilisation` |
 | POST | /action-plan | profile, optional `budget` | `cycle`, `actions[]`, `split` |
+| GET | /explain-plan | | `{ available }`, false without a Groq key |
+| POST | /explain-plan | profile, optional `budget`, `language`: `en` or `hi` | `language`, `steps[]` in the order of `actions`. 8 a minute per address |
 | GET | /reporting-cycle | | `reportingDate`, `payBy`, `daysLeft`, `monthDates[]` |
 | POST | /report-check | `accounts[]`, `spotted[]` | `findings[]`, most urgent first. Nothing is stored |
 | POST | /letters | see below | `subject`, `body` |

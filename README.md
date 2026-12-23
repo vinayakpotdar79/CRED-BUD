@@ -26,7 +26,7 @@ Open http://localhost:3000. Tracking stays off unless `client/.env.local` has a 
 1. **Cost**: extra interest a score can mean, in rupees.
 2. **Setup**: three short steps, no signup.
 3. **Health**: what is holding the score back, worst first.
-4. **Plan**: say how much you can pay; it shows which card gets it, by which date.
+4. **Plan**: say how much you can pay; it shows which card gets it, by which date. Optional AI wording in simple English or Hindi (needs a Groq key).
 5. **Progress**: check in again and see what changed.
 6. **Letters**: check your credit report for mistakes (questions, or a CIBIL PDF read only in your browser), dispute a wrong entry and track 30 days, or ask for a lower rate.
 

@@ -123,6 +123,12 @@ export interface Action {
   link?: "dispute";
 }
 
+export interface PlanExplanation {
+  language: "en" | "hi";
+  /** One text per action, in the same order. */
+  steps: string[];
+}
+
 export interface ActionPlan {
   cycle: { today: string; reportingDate: string; payBy: string; daysLeft: number; monthDates: string[] };
   actions: Action[];

@@ -10,6 +10,8 @@
 | Prisma 7, not 8 | Version 8 replaces the schema and migration workflow |
 | Check-ins say "also changed", not "because" | We cannot know the cause |
 | No chatbot | People need to know what to do and by when. Wrong advice is a real risk |
+| AI rewords the plan, rules make it | Wording is what AI is good at. A wrong amount would cost someone money |
+| AI sees placeholders, not values | It cannot change or leak a number it never gets. Replies with a missing placeholder, a digit or score talk are rejected |
 | PostHog with everything masked | Funnels and replays without reading anyone's finances |
 | Report PDF is read in the browser, never uploaded | A report holds PAN, address and account numbers. The check needs none of them |
 | Keep listed fields, then scan for personal IDs | Detection alone can miss. A field we never pick up cannot leak |
