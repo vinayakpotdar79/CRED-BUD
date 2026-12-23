@@ -3,10 +3,12 @@ const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", t
 
 export const inr = (value: number) => rupees.format(value);
 
-/** 1250000 becomes ₹12.5 lakh. */
+const trimmed = (value: number, digits: number) => String(Number(value.toFixed(digits)));
+
+/** 1250000 becomes ₹12.5 lakh, 5000000 becomes ₹50 lakh. */
 export function inrShort(value: number): string {
-  if (value >= 10_000_000) return `₹${(value / 10_000_000).toFixed(2)} crore`;
-  if (value >= 100_000) return `₹${(value / 100_000).toFixed(1)} lakh`;
+  if (value >= 10_000_000) return `₹${trimmed(value / 10_000_000, 2)} crore`;
+  if (value >= 100_000) return `₹${trimmed(value / 100_000, 1)} lakh`;
   return inr(value);
 }
 

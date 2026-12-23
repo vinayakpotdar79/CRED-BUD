@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { api } from "./api";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-const DEBOUNCE_MS = 250;
+const DEBOUNCE_MS = 200;
 
 /**
  * GET when `body` is undefined, otherwise POST. Pass `null` to skip.
@@ -17,26 +17,11 @@ export function useApi<T>(path: string, body?: unknown) {
   useEffect(() => {
     if (payload === "null") return;
     const controller = new AbortController();
-
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`${BASE}${path}`, {
-          signal: controller.signal,
-          ...(payload && { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }),
-        });
-        const json = await response.json();
-        if (!response.ok) {
-          const detail = json.details?.[0];
-          throw new Error(detail ? `${detail.field}: ${detail.message}` : json.error);
-        }
-        setResult({ data: json as T });
+        setResult({ data: await api<T>(path, { signal: controller.signal, body: payload && JSON.parse(payload) }) });
       } catch (error) {
-        if (controller.signal.aborted) return;
-        const offline = error instanceof TypeError;
-        setResult((previous) => ({
-          data: previous.data,
-          error: offline ? "Can't reach the server. Check that it is running, then try again." : (error as Error).message,
-        }));
+        if (!controller.signal.aborted) setResult((previous) => ({ ...previous, error: (error as Error).message }));
       }
     }, DEBOUNCE_MS);
 

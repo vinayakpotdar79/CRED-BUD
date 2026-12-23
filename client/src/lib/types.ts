@@ -15,6 +15,20 @@ export interface Profile {
   hasSecuredLoan: boolean;
 }
 
+/** Everything the setup form collects. */
+export interface Numbers extends Profile {
+  loanAmount: number;
+  tenureYears: number;
+}
+
+export interface TimelineEntry {
+  day: string;
+  score: number;
+  utilisation: number;
+  scoreChange: number | null;
+  changes: { field: "utilisation" | "cardBalance" | "overdueAmount" | "missedPayments" | "enquiries"; from: number; to: number; better: boolean }[];
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -22,6 +36,52 @@ export interface Persona {
   loanAmount: number;
   tenureYears: number;
   profile: Profile;
+  timeline: TimelineEntry[];
+}
+
+export interface Own {
+  loanAmount: number;
+  tenureYears: number;
+  budget: number | null;
+  profile: Profile;
+  done: string[];
+  timeline: TimelineEntry[];
+}
+
+export interface Account {
+  email: string | null;
+  own: Own | null;
+}
+
+export interface Dispute {
+  id: string;
+  bureau: string;
+  account: string;
+  issue: string;
+  status: "draft" | "sent" | "resolved";
+  sentOn: string | null;
+  daysSinceSent: number | null;
+  overdue: boolean;
+}
+
+export interface ReportAccount {
+  lender: string;
+  type: "Credit card" | "Home loan" | "Personal loan" | "Vehicle loan" | "Gold loan" | "Education loan" | "Consumer loan" | "Business loan" | "Other account";
+  closed: boolean;
+  /** Null when the report does not say. */
+  balance: number | null;
+  limit: number | null;
+  overdue: number | null;
+  lateMonths: number;
+}
+
+export interface Finding {
+  issue: string;
+  account: string;
+  urgency: "High" | "Medium";
+  title: string;
+  detail: string;
+  confirmed: boolean;
 }
 
 export interface Band {
@@ -66,7 +126,15 @@ export interface Action {
 export interface ActionPlan {
   cycle: { today: string; reportingDate: string; payBy: string; daysLeft: number; monthDates: string[] };
   actions: Action[];
-  summary: { paydown: number; utilisationNow: number; utilisationAfter: number };
+  split: {
+    needed: number;
+    budget: number;
+    payments: { cardIndex: number | null; name: string; amount: number; usedBefore: number | null; usedAfter: number | null }[];
+    leftover: number;
+    shortfall: number;
+    utilisationNow: number;
+    utilisationAfter: number;
+  };
 }
 
 export interface Letter {
