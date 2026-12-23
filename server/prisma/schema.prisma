@@ -1,0 +1,106 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  previewFeatures     = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A guest has no email. Adding one lets the person sign in elsewhere.
+model User {
+  id               String            @id @default(uuid())
+  email            String?           @unique
+  passwordHash     String?
+  createdAt        DateTime          @default(now())
+  sessions         Session[]
+  profile          Profile?
+  checkIns         CheckIn[]
+  completedActions CompletedAction[]
+  disputes         Dispute[]
+}
+
+/// `id` is the SHA-256 of the cookie token, so a leaked table cannot be used to sign in.
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Latest numbers. Amounts are whole rupees.
+model Profile {
+  userId             String  @id
+  score              Int
+  loanAmount         Int
+  tenureYears        Int
+  missedPayments     Int
+  overdueAmount      Int
+  enquiries          Int
+  oldestAccountYears Float
+  hasSecuredLoan     Boolean
+  budget             Int?
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards              Card[]
+}
+
+model Card {
+  id        String  @id @default(uuid())
+  profileId String
+  position  Int
+  name      String
+  limit     Int
+  balance   Int
+  profile   Profile @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+/// One per user per day in India. Saving again the same day replaces it.
+model CheckIn {
+  id             String @id @default(uuid())
+  userId         String
+  day            String
+  score          Int
+  utilisation    Int
+  cardBalance    Int
+  overdueAmount  Int
+  missedPayments Int
+  enquiries      Int
+  user           User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+}
+
+model CompletedAction {
+  userId   String
+  actionId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, actionId])
+}
+
+enum DisputeStatus {
+  draft
+  sent
+  resolved
+}
+
+model Dispute {
+  id        String        @id @default(uuid())
+  userId    String
+  bureau    String
+  account   String
+  issue     String
+  status    DisputeStatus @default(draft)
+  sentOn    String?
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
